@@ -70,7 +70,7 @@ struct PopupView: View {
     static let width: CGFloat = 340
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             switch content {
             case .reading:
                 HStack(spacing: 8) {
@@ -79,26 +79,28 @@ struct PopupView: View {
                 }
             case .lookup(let lookup, let saveState, let tab):
                 LookupView(lookup: lookup, tab: tab, actions: actions)
-                // Below the lookup itself, so that it stays in place whatever is shown above.
-                SaveLine(state: saveState, shortcut: "⌘S", save: actions.save, differentMeaning: actions.differentMeaning)
+                // There is nothing to save after a failure.
+                if !lookup.hasFailed {
+                    Divider()
+                    SaveLine(state: saveState, shortcut: "⌘S", fillsWidth: true, save: actions.save, differentMeaning: actions.differentMeaning)
+                }
             case .outcome(.selectionTooLong):
-                Text("Select a word or short phrase")
+                MessageView(symbol: "text.word.spacing", title: "The selection is too long", detail: "Select a word or short phrase.")
             case .outcome(.nothingSelected):
-                Text("No text is selected")
-                Text("Select a word or short phrase first.").foregroundStyle(.secondary)
+                MessageView(symbol: "character.cursor.ibeam", title: "No text is selected", detail: "Select a word or short phrase first.")
             case .outcome(.secureInput):
-                Text("Password fields are never read")
+                MessageView(symbol: "lock.fill", title: "Password fields are never read")
             case .outcome(.excludedApp(let app)):
-                Text("\(app.name) is never read").fixedSize(horizontal: false, vertical: true)
-                Text("It is on your list in Settings.").foregroundStyle(.secondary)
-                Button("Open Settings", action: actions.openSettings)
+                MessageView(
+                    symbol: "hand.raised.fill", title: "\(app.name) is never read", detail: "It is on your list in Settings.",
+                    button: "Open Settings", action: actions.openSettings
+                )
             case .outcome(.accessibilityNotGranted):
-                Text("Smart Lookup needs Accessibility permission to read your selection.")
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Turn on Smart Lookup in System Settings › Privacy & Security › Accessibility, then try again.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Open Accessibility Settings", action: actions.openAccessibilitySettings)
+                MessageView(
+                    symbol: "accessibility", title: "Smart Lookup needs Accessibility permission to read your selection",
+                    detail: "Turn on Smart Lookup in System Settings › Privacy & Security › Accessibility, then try again.",
+                    button: "Open Accessibility Settings", action: actions.openAccessibilitySettings
+                )
             case .outcome(.found):
                 EmptyView()
             }
@@ -107,6 +109,27 @@ struct PopupView: View {
         .frame(width: Self.width, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+    }
+}
+
+/// Why there is no lookup, and what to do about it.
+private struct MessageView: View {
+    let symbol: String
+    let title: String
+    var detail: String?
+    var button: String?
+    var action: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.medium)
+                if let detail { Text(detail).foregroundStyle(.secondary) }
+                if let button { Button(button, action: action).buttonStyle(MainButtonStyle()).padding(.top, 6) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -147,24 +170,25 @@ private struct LookupView: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(PopupTab.allCases, id: \.self) { tabButton($0) }
         }
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            // The selection stands in until the expression arrives.
-            Text(expression ?? lookup.selection)
-                .font(.title3.weight(.semibold))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            if case .explained(let meaning) = lookup.answer {
-                Button { actions.speak(meaning.expression) } label: { Image(systemName: "speaker.wave.2") }
-                    .buttonStyle(.borderless)
-                    .help("Hear it")
-                    .accessibilityLabel("Hear it")
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                // The selection stands in until the expression arrives.
+                Text(expression ?? lookup.selection)
+                    .font(.title2.weight(.semibold))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if case .explained(let meaning) = lookup.answer {
+                    SpeakButton { actions.speak(meaning.expression) }
+                }
             }
-        }
-        if let meaning, !meaning.details.isEmpty {
-            Text(meaning.details).foregroundStyle(.secondary)
+            if let meaning, !meaning.details.isEmpty {
+                Text(meaning.details).font(.callout).foregroundStyle(.secondary)
+            }
         }
         switch content {
         case .waiting:
@@ -174,25 +198,27 @@ private struct LookupView: View {
             }
         case .text(let text):
             Text(text)
+                .font(.system(size: 14))
+                .lineSpacing(2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         case .failed(let failure):
-            Text(failure.message(from: actions.provider)).fixedSize(horizontal: false, vertical: true)
+            Label(failure.message(from: actions.provider), systemImage: "exclamationmark.triangle")
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 if failure != .missingKey { Button("Retry", action: actions.retry) }
                 if failure.isFixedInSettings { Button("Open Settings", action: actions.openSettings) }
             }
         }
         if let sentence = lookup.sentence {
-            Text(sentence)
+            SentenceView(sentence: sentence, mark: lookup.markInSentence)
                 .font(.callout)
-                .foregroundStyle(.tertiary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(meaning == nil ? "No context found" : "No context found. This is the most common meaning and may not fit.")
                 .font(.callout)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -200,19 +226,23 @@ private struct LookupView: View {
     private func tabButton(_ tab: PopupTab) -> some View {
         Button { actions.select(tab) } label: {
             HStack(spacing: 4) {
-                Text(tab.title).fontWeight(tab == self.tab ? .semibold : .regular)
-                Text(tab.keys).font(.caption2).foregroundStyle(.tertiary)
+                Text(tab.title).fontWeight(tab == self.tab ? .medium : .regular)
+                Text(tab.keys).font(.caption2).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 8)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
-            .background(tab == self.tab ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: Capsule())
-            .contentShape(Capsule())
+            .background(tab == self.tab ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(tab == self.tab ? .primary : .secondary)
-        .fixedSize()
         .accessibilityAddTraits(tab == self.tab ? .isSelected : [])
     }
+}
+
+private extension Lookup {
+    var hasFailed: Bool { if case .failed = answer { true } else { false } }
 }
 
 extension Meaning {

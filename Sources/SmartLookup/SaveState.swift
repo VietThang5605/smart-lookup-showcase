@@ -47,44 +47,66 @@ struct SaveLine: View {
     let state: SaveState
     /// The keys that save, if any.
     let shortcut: String?
+    /// Puts the button at the far end.
+    var fillsWidth = false
     let save: () -> Void
     let differentMeaning: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            switch state {
-            case .unavailable, .known(.notSaved):
-                saveButton("Save")
-            case .known(.worthSaving(let lookups)):
-                saveButton("Save")
-                Text("Looked up \(lookups) times. Worth keeping?").foregroundStyle(.secondary)
-            case .known(.matched(let sentences)):
-                saved("Saved" + count(sentences))
-                saveButton("Add sentence")
-            case .known(.saved(let sentences)), .done(.alreadySaved(let sentences)):
-                saved("Saved" + count(sentences))
-            case .saving:
-                ProgressView().controlSize(.small)
-                Text("Saving…").foregroundStyle(.secondary)
-            case .done(.newEntry), .separated:
-                saved("Saved as a new entry")
-            case .done(.addedSentence(_, let sentences)):
-                saved("Added" + count(sentences))
-                Button("Different meaning", action: differentMeaning)
-            case .failed(let message):
-                saveButton("Save")
-                Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
+            status
+            if fillsWidth { Spacer(minLength: 0) }
+            button
         }
-        .frame(minHeight: 22)
+        .frame(minHeight: 24)
     }
 
-    private func saveButton(_ title: String) -> some View {
-        Button(shortcut.map { "\(title)  \($0)" } ?? title, action: save).disabled(!state.canSave).fixedSize()
+    @ViewBuilder private var status: some View {
+        switch state {
+        case .unavailable, .known(.notSaved): EmptyView()
+        case .known(.worthSaving(let lookups)):
+            Text("Looked up \(lookups) times. Worth keeping?").foregroundStyle(.secondary)
+        case .known(.matched(let sentences)), .known(.saved(let sentences)), .done(.alreadySaved(let sentences)):
+            saved("Saved" + count(sentences))
+        case .saving:
+            ProgressView().controlSize(.small)
+            Text("Saving…").foregroundStyle(.secondary)
+        case .done(.newEntry), .separated: saved("Saved as a new entry")
+        case .done(.addedSentence(_, let sentences)): saved("Added" + count(sentences))
+        case .failed(let message):
+            Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var button: some View {
+        switch state {
+        case .unavailable, .known(.notSaved), .known(.worthSaving), .failed: saveButton("Save")
+        case .known(.matched): saveButton("Add sentence")
+        case .done(.addedSentence): Button("Different meaning", action: differentMeaning).fixedSize()
+        case .known(.saved), .saving, .done, .separated: EmptyView()
+        }
+    }
+
+    @ViewBuilder private func saveButton(_ title: String) -> some View {
+        let button = Button(action: save) {
+            HStack(spacing: 6) {
+                Text(title)
+                if let shortcut { Text(shortcut).opacity(0.7) }
+            }
+        }
+        .disabled(!state.canSave)
+        .fixedSize()
+        // One in every row of a list would be too loud.
+        if fillsWidth { button.buttonStyle(MainButtonStyle()) } else { button }
     }
 
     private func saved(_ text: String) -> some View {
-        Label(text, systemImage: "checkmark.circle.fill").foregroundStyle(.secondary).fixedSize()
+        Label {
+            Text(text).foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+        .fixedSize()
     }
 
     /// An entry saved without context has no sentence to count.

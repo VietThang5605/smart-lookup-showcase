@@ -77,17 +77,18 @@ struct HistoryView: View {
             deleteButton("Delete all lookups of “\(group.expression)”", of: group.items) { try history.delete(group) }
         }
         .padding(.vertical, 2)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     private func itemRow(_ item: HistoryItem) -> some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 if let sentence = item.lookup.sentence {
-                    Text(sentence)
+                    SentenceView(sentence: sentence, mark: item.lookup.markInSentence)
                 } else {
                     Text("No context found").foregroundStyle(.secondary)
                 }
-                Text(item.meaning.explanation).foregroundStyle(.secondary)
+                Text(item.meaning.explanation)
                 Text("\(item.sourceApps.map(\.name).formatted()) · \(item.date, format: .dateTime.day().month().year())\(item.times > 1 ? " · \(times(item.times))" : "")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -99,6 +100,7 @@ struct HistoryView: View {
             deleteButton("Delete this lookup", of: [item]) { try history.delete(item) }
         }
         .padding(.vertical, 4)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     private func saveLine(_ item: HistoryItem) -> some View {
@@ -127,9 +129,11 @@ struct HistoryView: View {
 
     @ViewBuilder private var emptyMessage: some View {
         if failed {
-            Text("The history could not be read.").foregroundStyle(.secondary)
+            ContentUnavailableView("The history could not be read", systemImage: "exclamationmark.triangle")
         } else if groups.isEmpty {
-            Text("No lookups yet").foregroundStyle(.secondary)
+            ContentUnavailableView(
+                "No lookups yet", systemImage: "clock", description: Text("Expressions you look up appear here.")
+            )
         }
     }
 

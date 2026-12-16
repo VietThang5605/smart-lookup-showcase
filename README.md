@@ -4,6 +4,10 @@ Smart Lookup is an AI-powered macOS menu bar app for learning English vocabulary
 
 ![The popup with its three tabs: Meaning, Picture it and Tiếng Việt](docs/images/popup.png)
 
+Saved expressions are kept with every sentence they were met in:
+
+![The Vocabulary window, showing "put up with" and the two sentences it was saved from](docs/images/vocabulary.png)
+
 The project is a native Swift app with no third-party dependencies. It reads the selection and its surrounding sentence from other apps through the macOS Accessibility API, streams explanations from a choice of AI providers, and keeps lookup history and vocabulary in a local SQLite database.
 
 > **Repository Note:** This repository is a cleaned showcase version of the original development project. The commit history was reset so it only includes the current source code, tests and documentation.

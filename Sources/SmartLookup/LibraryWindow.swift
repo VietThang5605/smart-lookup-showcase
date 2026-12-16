@@ -19,6 +19,7 @@ final class LibraryWindow {
     private let vocabulary: Vocabulary
     private let history: LookupHistory
     private let model = Model()
+    private let speaker = Speaker()
     private var window: NSWindow?
 
     init(vocabulary: Vocabulary, history: LookupHistory) {
@@ -38,11 +39,11 @@ final class LibraryWindow {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 720, height: 500),
+            contentRect: CGRect(x: 0, y: 0, width: 780, height: 520),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
         )
         window.title = "Smart Lookup"
-        window.contentView = NSHostingView(rootView: LibraryView(vocabulary: vocabulary, history: history, model: model))
+        window.contentView = NSHostingView(rootView: LibraryView(vocabulary: vocabulary, history: history, model: model) { [speaker] in speaker.say($0) })
         window.isReleasedWhenClosed = false
         window.center()
         return window
@@ -53,6 +54,7 @@ struct LibraryView: View {
     let vocabulary: Vocabulary
     let history: LookupHistory
     @Bindable var model: LibraryWindow.Model
+    let speak: (String) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +68,7 @@ struct LibraryView: View {
             .padding(10)
             Divider()
             switch model.section {
-            case .vocabulary: VocabularyView(vocabulary: vocabulary)
+            case .vocabulary: VocabularyView(vocabulary: vocabulary, speak: speak)
             case .history: HistoryView(history: history, vocabulary: vocabulary, saves: $model.saves)
             }
         }
