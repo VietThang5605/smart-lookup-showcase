@@ -28,5 +28,7 @@ if [[ -z "$IDENTITY" ]]; then
     echo "No \"$DEV_IDENTITY\" certificate: signing ad hoc. Accessibility must be granted again after code changes."
   fi
 fi
-codesign --force --sign "$IDENTITY" "$APP"
+# The hardened runtime keeps other programs from loading code into the app, which could then use its
+# Accessibility permission and read its keys.
+codesign --force --options runtime --sign "$IDENTITY" "$APP"
 echo "Built $APP"
